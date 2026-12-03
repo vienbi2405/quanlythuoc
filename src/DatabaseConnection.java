@@ -11,6 +11,15 @@ public class DatabaseConnection {
 
     public static Connection getConnection() {
        // việt viết code kết nối SQL Server tại đây
-        return null;
+       Connection conn = null;
+        try {
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+            conn = DriverManager.getConnection(URL, USER, PASSWORD);
+            System.out.println("Kết nối SQL Server thành công!");
+        } catch (Exception e) {
+            System.out.println("Kết nối thất bại!");
+            e.printStackTrace();
+        }
+        return conn;
     }
 }

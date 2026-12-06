@@ -57,5 +57,26 @@ public class ThuocDAO {
     // PHẦN CỦA VIỆT: THÊM & SỬA THUỐC
     // (Việt viết themThuoc() và suaThuoc() ở dưới đây)
     // ==========================================
-
+    public void themThuoc( Thuoc t ) throws Exception {
+        String sql = "INSERT INTO Thuoc (MaThuoc, tenThuoc, donViTinh, giaBan) VALUES (?, ?, ?, ?)";
+        try (Connection conn = DatabaseConnection.getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, t.getMaThuoc());
+                ps.setString(2, t.getTenThuoc());
+                ps.setString(3, t.getDonViTinh());
+                ps.setBigDecimal(4, t.getGiaBan());
+                ps.executeUpdate();
+                }
+    }
+    public void suaThuoc( Thuoc t ) throws Exception {
+        String sql = "UPDATE Thuoc SET tenThuoc = ?, donViTinh = ?, giaBan = ? WHERE maThuoc = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, t.getTenThuoc());
+            ps.setString(2, t.getDonViTinh());
+            ps.setBigDecimal(3, t.getGiaBan());
+            ps.setInt(4, t.getMaThuoc());
+            ps.executeUpdate();
+        }
+    }
 }

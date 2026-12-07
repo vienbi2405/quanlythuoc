@@ -16,6 +16,7 @@ public class QuanLyThuocGUI extends JFrame {
     private JButton nutThem, nutSua, nutXoa, nutLamMoi, nutTimKiem;
     private JTable bang;
     private DefaultTableModel duLieu;
+    private ThuocDAO thuocDAO = new ThuocDAO();
 
     public QuanLyThuocGUI() {
         //CÀI ĐẶT CỬA SỔ CHÍNH (JFrame)
@@ -29,8 +30,9 @@ public class QuanLyThuocGUI extends JFrame {
         JPanel khungNhap = new JPanel(new GridLayout(2, 4, 10, 10));
         khungNhap.setBorder(BorderFactory.createTitledBorder("Thông tin thuốc"));
 
-        khungNhap.add(new JLabel("Mã thuốc (Nằm ở bao bì) (*):"));
+        khungNhap.add(new JLabel("Mã thuốc (*):"));
         maThuoc = new JTextField();
+        maThuoc.setToolTipText("Nhập mã thuốc được in trên bao bì sản phẩm");
         khungNhap.add(maThuoc);
 
         khungNhap.add(new JLabel("Tên thuốc (*):"));
@@ -149,16 +151,69 @@ public class QuanLyThuocGUI extends JFrame {
         donVi.setSelectedIndex(0);    //Đưa hộp đơn vị tính về mục đầu tiên ("Viên")
         giaBan.setText("");           //Xóa trắng ô giá bán
         timKiem.setText("");          //Xóa trắng ô tìm kiếm
-
         bang.clearSelection();        //Bỏ bôi xanh dòng đang chọn trên bảng
         loadData();                   //Tải lại toàn bộ danh sách từ cơ sở dữ liệu
     }
 
   
     private void xuLyThem() {
+        String maStr = maThuoc.getText().trim();
+        String ten = tenThuoc.getText().trim();
+        String dvt = donVi.getSelectedItem().toString();
+        String giaStr = giaBan.getText().trim();
+
+        if (maStr.isEmpty() || ten.isEmpty() || giaStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ Mã thuốc, Tên thuốc và Giá bán!");
+            return;
+        }
+
+        try {
+            Thuoc t = new Thuoc(Integer.parseInt(maStr), ten, dvt, new BigDecimal(giaStr));
+            thuocDAO.themThuoc(t);
+
+            JOptionPane.showMessageDialog(this, "Thêm thuốc thành công!");
+            lamMoiForm();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Mã thuốc và Giá bán phải là số hợp lệ!");
+        } catch (SQLException e) {
+            if (e.getMessage().contains("PRIMARY KEY")) {
+                JOptionPane.showMessageDialog(this, "Mã thuốc này đã tồn tại, vui lòng nhập mã khác!");
+            } else {
+                JOptionPane.showMessageDialog(this, "Lỗi thêm thuốc: " + e.getMessage());
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Lỗi hệ thống: " + e.getMessage());
+        }
     }
 
+
     private void xuLySua() {
+        if (maThuoc.getText().isEmpty() || maThuoc.isEditable()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một thuốc trên bảng để sửa!");
+            return;
+        }
+
+        String ten = tenThuoc.getText().trim();
+        String dvt = donVi.getSelectedItem().toString();
+        String giaStr = giaBan.getText().trim();
+
+        if (ten.isEmpty() || giaStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Không được để trống thông tin!");
+            return;
+        }
+
+        try {
+            Thuoc t = new Thuoc(Integer.parseInt(maThuoc.getText()), ten, dvt, new BigDecimal(giaStr));
+            thuocDAO.suaThuoc(t);
+
+            JOptionPane.showMessageDialog(this, "Cập nhật thành công!");
+            lamMoiForm();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Giá bán phải là số hợp lệ!");
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Lỗi cập nhật: " + e.getMessage());
+        }
+
     }
 
     private void xuLyXoa() {

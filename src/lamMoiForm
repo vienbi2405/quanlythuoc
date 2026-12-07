@@ -1,0 +1,29 @@
+// đầu file QuanLyThuocGUI.java (chỗ mấy dòng import)
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+
+// .....
+
+// BÊN TRONG hàm khởi tạo public QuanLyThuocGUI() 
+
+nutLamMoi.addActionListener(new ActionListener() {
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        lamMoiForm(); 
+    }
+}
+);
+
+// .....
+//PHÍA DƯỚI (nằm ngoài hàm QuanLyThuocGUI() nhưng vẫn nằm trong class QuanLyThuocGUI)
+
+private void lamMoiForm() {
+    maThuoc.setText("");          // Xóa trắng ô nhập Mã thuốc
+    tenThuoc.setText("");         // Xóa trắng ô nhập Tên thuốc
+    donVi.setSelectedIndex(0);    // Đưa hộp Đơn vị tính về mục đầu tiên ("Viên")
+    giaBan.setText("");           // Xóa trắng ô nhập Giá bán
+    timKiem.setText("");          // Xóa trắng ô Tìm kiếm
+    bang.clearSelection();        // Bỏ chọn (bỏ bôi xanh) dòng đang chọn trên bảng
+    loadData();                   // Gọi hàm của Khánh để tải lại toàn bộ danh sách từ CSDL
+}
+

@@ -1,6 +1,8 @@
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -8,5 +10,160 @@ import java.sql.SQLException;
 import java.util.List;
 
 public class QuanLyThuocGUI extends JFrame {
+
+    private JTextField maThuoc, tenThuoc, giaBan, timKiem;
+    private JComboBox<String> donVi;
+    private JButton nutThem, nutSua, nutXoa, nutLamMoi, nutTimKiem;
+    private JTable bang;
+    private DefaultTableModel duLieu;
+
+    public QuanLyThuocGUI() {
+        //CÀI ĐẶT CỬA SỔ CHÍNH (JFrame)
+        setTitle("Quản Lý Danh Mục Thuốc");
+        setSize(900, 600);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null); //Căn giữa màn hình
+        setLayout(new BorderLayout(10, 10));
+
+        //VÙNG 1 - KHUNG NHẬP "THÔNG TIN THUỐC" (2 hàng, mỗi hàng 2 cặp Nhãn + Ô nhập)
+        JPanel khungNhap = new JPanel(new GridLayout(2, 4, 10, 10));
+        khungNhap.setBorder(BorderFactory.createTitledBorder("Thông tin thuốc"));
+
+        khungNhap.add(new JLabel("Mã thuốc (Nằm ở bao bì) (*):"));
+        maThuoc = new JTextField();
+        khungNhap.add(maThuoc);
+
+        khungNhap.add(new JLabel("Tên thuốc (*):"));
+        tenThuoc = new JTextField();
+        khungNhap.add(tenThuoc);
+
+        khungNhap.add(new JLabel("Đơn vị tính (*):"));
+        String[] danhSachDonVi = {"Viên", "Vỉ", "Hộp", "Chai", "Lọ", "Tuýp"};
+        donVi = new JComboBox<>(danhSachDonVi);
+        khungNhap.add(donVi);
+
+        khungNhap.add(new JLabel("Giá bán (VNĐ) (*):"));
+        giaBan = new JTextField();
+        khungNhap.add(giaBan);
+
+        //VÙNG 2 - HÀNG NÚT CHỨC NĂNG VÀ Ô TÌM KIẾM
+        JPanel hangNut = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        nutThem = new JButton("Thêm");
+        nutSua = new JButton("Sửa");
+        nutXoa = new JButton("Xóa");
+        nutLamMoi = new JButton("Làm mới");
+        timKiem = new JTextField(15); //Ô tìm kiếm rộng 
+        nutTimKiem = new JButton("Tìm kiếm");
+
+        hangNut.add(nutThem);
+        hangNut.add(nutSua);
+        hangNut.add(nutXoa);
+        hangNut.add(nutLamMoi);
+        hangNut.add(new JLabel("Tên thuốc:"));
+        hangNut.add(timKiem);
+        hangNut.add(nutTimKiem);
+
+        // Gom Vùng 1 và Vùng 2 vào chung 1 khay để đặt lên trên cùng cửa sổ
+        JPanel khungTren = new JPanel(new BorderLayout(5, 5));
+        khungTren.add(khungNhap, BorderLayout.CENTER);
+        khungTren.add(hangNut, BorderLayout.SOUTH);
+
+        //VÙNG 3 - BẢNG DANH SÁCH THUỐC BÊN DƯỚI
+        String[] tenCot = {"Mã thuốc", "Tên thuốc", "Đơn vị tính", "Giá bán (VNĐ)"};
+        duLieu = new DefaultTableModel(tenCot, 0);
+        bang = new JTable(duLieu);
+        bang.setDefaultEditor(Object.class, null); //Khóa không cho gõ sửa trực tiếp vào ô trên bảng
+        bang.setRowHeight(25); //Chiều cao mỗi dòng cho dễ nhìn
+
+        JScrollPane thanhCuon = new JScrollPane(bang); // Bọc thanh cuộn cho bảng
+
+        // Đưa tất cả lên cửa sổ chính
+        add(khungTren, BorderLayout.NORTH);
+        add(thanhCuon, BorderLayout.CENTER);
+
+        bang.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int dong = bang.getSelectedRow(); 
+
+                if (dong != -1) { 
+                    maThuoc.setText(duLieu.getValueAt(dong, 0).toString());
+                    tenThuoc.setText(duLieu.getValueAt(dong, 1).toString());
+                    donVi.setSelectedItem(duLieu.getValueAt(dong, 2).toString());
+                    giaBan.setText(duLieu.getValueAt(dong, 3).toString());
+                }
+            }
+        }
+            );
+
+        nutLamMoi.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                lamMoiForm();
+            }
+        }
+            );
+
+        // ...
+        nutThem.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                xuLyThem();
+            }
+        }
+            );
+
+        nutSua.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                xuLySua();
+            }
+        }
+            );
+
+        nutXoa.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                xuLyXoa();
+            }
+        }
+            );
+
+        nutTimKiem.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                
+            }
+        }
+            );
+
+        // DỮ LIỆU MẪU ĐỂ CHẠY THỬ GIAO DIỆN
+        duLieu.addRow(new Object[]{1, "Paracetamol 500mg", "Vỉ", "15000"});
+        duLieu.addRow(new Object[]{2, "Vitamin C", "Hộp", "45000"});
+    }
+
    
+    private void lamMoiForm() {
+        maThuoc.setText("");          
+        tenThuoc.setText("");        
+        donVi.setSelectedIndex(0);    //Đưa hộp đơn vị tính về mục đầu tiên ("Viên")
+        giaBan.setText("");           //Xóa trắng ô giá bán
+        timKiem.setText("");          //Xóa trắng ô tìm kiếm
+
+        bang.clearSelection();        //Bỏ bôi xanh dòng đang chọn trên bảng
+        loadData();                   //Tải lại toàn bộ danh sách từ cơ sở dữ liệu
+    }
+
+  
+    private void xuLyThem() {
+    }
+
+    private void xuLySua() {
+    }
+
+    private void xuLyXoa() {
+    }
+
+    private void loadData() {
+    }
 }

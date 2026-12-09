@@ -217,8 +217,55 @@ public class QuanLyThuocGUI extends JFrame {
     }
 
     private void xuLyXoa() {
+         // 1. Xóa sạch các dòng cũ đang hiện trên bảng để tránh bị trùng lặp
+    tableModel.setRowCount(0);
+
+    // 2. Lấy chữ trong ô tìm kiếm (nếu ô trống thì tuKhoa là "" -> lấy tất cả thuốc)
+    String tuKhoa = txtTimKiem.getText();
+
+    // 3. Gọi hàm timKiemThuoc của mày bên ThuocDAO để lấy danh sách từ SQL
+    List<Thuoc> danhSach = thuocDAO.timKiemThuoc(tuKhoa);
+
+    // 4. Duyệt từng thuốc và nhét vào từng dòng của bảng trên giao diện
+    for (Thuoc t : danhSach) {
+        tableModel.addRow(new Object[]{
+            t.getMaThuoc(),
+            t.getTenThuoc(),
+            t.getDonViTinh(),
+            t.getGiaBan()
+        });
+    }
     }
 
     private void loadData() {
+         // 1. Kiểm tra xem người dùng đã bấm chọn dòng nào trên bảng chưa
+    int selectedRow = tblThuoc.getSelectedRow();
+    if (selectedRow == -1) {
+        JOptionPane.showMessageDialog(this, "Vui lòng chọn một loại thuốc trên bảng để xóa!");
+        return;
     }
+
+    // 2. Lấy mã thuốc ở cột đầu tiên (cột 0) của dòng đang chọn
+    int maThuoc = Integer.parseInt(tblThuoc.getValueAt(selectedRow, 0).toString());
+    String tenThuoc = tblThuoc.getValueAt(selectedRow, 1).toString();
+
+    // 3. Hỏi xác nhận trước khi xóa để tránh bấm nhầm
+    int confirm = JOptionPane.showConfirmDialog(
+            this,
+            "Bạn có chắc chắn muốn xóa thuốc: " + tenThuoc + "?",
+            "Xác nhận xóa",
+            JOptionPane.YES_NO_OPTION
+    );
+
+    // 4. Nếu bấm Yes thì gọi hàm xoaThuoc bên ThuocDAO
+    if (confirm == JOptionPane.YES_OPTION) {
+        if (thuocDAO.xoaThuoc(maThuoc)) {
+            JOptionPane.showMessageDialog(this, "Xóa thuốc thành công!");
+            loadData();      // Tải lại bảng để mất dòng vừa xóa
+            lamMoiForm();    // Gọi hàm của Vy để xóa trắng các ô nhập liệu
+        } else {
+            JOptionPane.showMessageDialog(this, "Xóa thất bại! Vui lòng thử lại.");
+          }
+    }
+ }
 }

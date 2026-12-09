@@ -11,7 +11,7 @@ public class ThuocDAO {
 
     public List<Thuoc> timKiemThuoc(String tuKhoa) {
         List<Thuoc> danhSach = new ArrayList<>();
-        String sql = "SELECT * FROM Thuoc WHERE tenThuoc LIKE ?";
+        String sql = "SELECT * FROM Thuoc WHERE CAST(maThuoc AS VARCHAR(20)) LIKE ? OR tenThuoc LIKE ?";
 
         try (Connection conn = DatabaseConnection.getConnection()) {
             if (conn == null) return danhSach;
@@ -19,6 +19,7 @@ public class ThuocDAO {
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
                 String key = (tuKhoa == null) ? "" : tuKhoa.trim();
                 pstmt.setString(1, "%" + key + "%");
+                pstmt.setString(2, "%" + key + "%");
 
                 try (ResultSet rs = pstmt.executeQuery()) {
                     while (rs.next()) {
@@ -68,14 +69,15 @@ public class ThuocDAO {
                 ps.executeUpdate();
                 }
     }
-    public void suaThuoc( Thuoc t ) throws Exception {
-        String sql = "UPDATE Thuoc SET tenThuoc = ?, donViTinh = ?, giaBan = ? WHERE maThuoc = ?";
+    public void suaThuoc( Thuoc t,int maThuocCu ) throws Exception {
+        String sql = "UPDATE Thuoc SET maThuoc = ?, tenThuoc = ?, donViTinh = ?, giaBan = ? WHERE maThuoc = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, t.getTenThuoc());
-            ps.setString(2, t.getDonViTinh());
-            ps.setBigDecimal(3, t.getGiaBan());
-            ps.setInt(4, t.getMaThuoc());
+            ps.setInt(1, t.getMaThuoc());
+            ps.setString(2, t.getTenThuoc());
+            ps.setString(3, t.getDonViTinh());
+            ps.setBigDecimal(4, t.getGiaBan());
+            ps.setInt(5, maThuocCu);
             ps.executeUpdate();
         }
     }

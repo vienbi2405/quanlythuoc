@@ -17,6 +17,7 @@ public class QuanLyThuocGUI extends JFrame {
     private JTable bang;
     private DefaultTableModel duLieu;
     private ThuocDAO thuocDAO = new ThuocDAO();
+    private int maThuocCu = -1;
 
     public QuanLyThuocGUI() {
         //CÀI ĐẶT CỬA SỔ CHÍNH (JFrame)
@@ -61,7 +62,7 @@ public class QuanLyThuocGUI extends JFrame {
         hangNut.add(nutSua);
         hangNut.add(nutXoa);
         hangNut.add(nutLamMoi);
-        hangNut.add(new JLabel("Tên thuốc:"));
+        hangNut.add(new JLabel("Mã / Tên thuốc:"));
         hangNut.add(timKiem);
         hangNut.add(nutTimKiem);
 
@@ -93,6 +94,7 @@ public class QuanLyThuocGUI extends JFrame {
                     tenThuoc.setText(duLieu.getValueAt(dong, 1).toString());
                     donVi.setSelectedItem(duLieu.getValueAt(dong, 2).toString());
                     giaBan.setText(duLieu.getValueAt(dong, 3).toString());
+                    maThuocCu = Integer.parseInt(duLieu.getValueAt(dong, 0).toString());
                 }
             }
         }
@@ -134,19 +136,19 @@ public class QuanLyThuocGUI extends JFrame {
         nutTimKiem.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                
+                loadData();
             }
         }
             );
 
-        // DỮ LIỆU MẪU ĐỂ CHẠY THỬ GIAO DIỆN
-        duLieu.addRow(new Object[]{1, "Paracetamol 500mg", "Vỉ", "15000"});
-        duLieu.addRow(new Object[]{2, "Vitamin C", "Hộp", "45000"});
+        loadData(); //Tải dữ liệu từ CSDL lên bảng khi mở cửa sổ
     }
 
    
     private void lamMoiForm() {
-        maThuoc.setText("");          
+        maThuocCu = -1;
+        maThuoc.setText("");   
+        maThuoc.setEditable(true);       
         tenThuoc.setText("");        
         donVi.setSelectedIndex(0);    //Đưa hộp đơn vị tính về mục đầu tiên ("Viên")
         giaBan.setText("");           //Xóa trắng ô giá bán
@@ -188,66 +190,51 @@ public class QuanLyThuocGUI extends JFrame {
 
 
     private void xuLySua() {
-        if (maThuoc.getText().isEmpty() || maThuoc.isEditable()) {
+        if (maThuocCu == -1 || bang.getSelectedRow() == -1) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn một thuốc trên bảng để sửa!");
             return;
         }
-
+        String maStr = maThuoc.getText().trim(); 
         String ten = tenThuoc.getText().trim();
         String dvt = donVi.getSelectedItem().toString();
         String giaStr = giaBan.getText().trim();
 
-        if (ten.isEmpty() || giaStr.isEmpty()) {
+        if (maStr.isEmpty() || ten.isEmpty() || giaStr.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Không được để trống thông tin!");
             return;
         }
 
-        try {
-            Thuoc t = new Thuoc(Integer.parseInt(maThuoc.getText()), ten, dvt, new BigDecimal(giaStr));
-            thuocDAO.suaThuoc(t);
+       try {
+        int maMoi = Integer.parseInt(maStr);
+        Thuoc t = new Thuoc(maMoi, ten, dvt, new BigDecimal(giaStr));
+        thuocDAO.suaThuoc(t, maThuocCu);
 
-            JOptionPane.showMessageDialog(this, "Cập nhật thành công!");
-            lamMoiForm();
-        } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Giá bán phải là số hợp lệ!");
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Lỗi cập nhật: " + e.getMessage());
+        JOptionPane.showMessageDialog(this, "Cập nhật thành công!");
+        lamMoiForm();
+    } catch (NumberFormatException ex) {
+        JOptionPane.showMessageDialog(this, "Mã thuốc và Giá bán phải là số hợp lệ!");
+    } catch (SQLException e) {
+        if (e.getMessage().contains("PRIMARY KEY")) {
+            JOptionPane.showMessageDialog(this, "Mã thuốc mới đã tồn tại, vui lòng nhập mã khác!");
+        } else {
+            JOptionPane.showMessageDialog(this, "Lỗi cập nhật SQL: " + e.getMessage());
         }
-
+    } catch (Exception e) {
+        JOptionPane.showMessageDialog(this, "Lỗi cập nhật: " + e.getMessage());
     }
+}
 
     private void xuLyXoa() {
-         // 1. Xóa sạch các dòng cũ đang hiện trên bảng để tránh bị trùng lặp
-    tableModel.setRowCount(0);
-
-    // 2. Lấy chữ trong ô tìm kiếm (nếu ô trống thì tuKhoa là "" -> lấy tất cả thuốc)
-    String tuKhoa = txtTimKiem.getText();
-
-    // 3. Gọi hàm timKiemThuoc của mày bên ThuocDAO để lấy danh sách từ SQL
-    List<Thuoc> danhSach = thuocDAO.timKiemThuoc(tuKhoa);
-
-    // 4. Duyệt từng thuốc và nhét vào từng dòng của bảng trên giao diện
-    for (Thuoc t : danhSach) {
-        tableModel.addRow(new Object[]{
-            t.getMaThuoc(),
-            t.getTenThuoc(),
-            t.getDonViTinh(),
-            t.getGiaBan()
-        });
-    }
-    }
-
-    private void loadData() {
-         // 1. Kiểm tra xem người dùng đã bấm chọn dòng nào trên bảng chưa
-    int selectedRow = tblThuoc.getSelectedRow();
+                 // 1. Kiểm tra xem người dùng đã bấm chọn dòng nào trên bảng chưa
+    int selectedRow = bang.getSelectedRow();
     if (selectedRow == -1) {
         JOptionPane.showMessageDialog(this, "Vui lòng chọn một loại thuốc trên bảng để xóa!");
         return;
     }
 
     // 2. Lấy mã thuốc ở cột đầu tiên (cột 0) của dòng đang chọn
-    int maThuoc = Integer.parseInt(tblThuoc.getValueAt(selectedRow, 0).toString());
-    String tenThuoc = tblThuoc.getValueAt(selectedRow, 1).toString();
+    int maThuocxoa = Integer.parseInt(bang.getValueAt(selectedRow, 0).toString());
+    String tenThuoc = bang.getValueAt(selectedRow, 1).toString();
 
     // 3. Hỏi xác nhận trước khi xóa để tránh bấm nhầm
     int confirm = JOptionPane.showConfirmDialog(
@@ -259,13 +246,38 @@ public class QuanLyThuocGUI extends JFrame {
 
     // 4. Nếu bấm Yes thì gọi hàm xoaThuoc bên ThuocDAO
     if (confirm == JOptionPane.YES_OPTION) {
-        if (thuocDAO.xoaThuoc(maThuoc)) {
+        if (thuocDAO.xoaThuoc(maThuocxoa)) {
             JOptionPane.showMessageDialog(this, "Xóa thuốc thành công!");
-            loadData();      // Tải lại bảng để mất dòng vừa xóa
             lamMoiForm();    // Gọi hàm của Vy để xóa trắng các ô nhập liệu
         } else {
             JOptionPane.showMessageDialog(this, "Xóa thất bại! Vui lòng thử lại.");
           }
     }
  }
+
+    private void loadData() {
+           // 1. Xóa sạch các dòng cũ đang hiện trên bảng để tránh bị trùng lặp
+    duLieu.setRowCount(0);
+
+    // 2. Lấy chữ trong ô tìm kiếm (nếu ô trống thì tuKhoa là "" -> lấy tất cả thuốc)
+    String tuKhoa = timKiem.getText();
+
+    // 3. Gọi hàm timKiemThuoc của mày bên ThuocDAO để lấy danh sách từ SQL
+    List<Thuoc> danhSach = thuocDAO.timKiemThuoc(tuKhoa);
+    // Nếu không tìm thấy thuốc nào thì thông báo cho người dùng biết
+    if (!tuKhoa.isEmpty() && danhSach.isEmpty()) {
+        JOptionPane.showMessageDialog(this, "Mã thuốc hoặc tên thuốc không tồn tại!");
+        return;
+    }
+
+    // 4. Duyệt từng thuốc và nhét vào từng dòng của bảng trên giao diện
+    for (Thuoc t : danhSach) {
+        duLieu.addRow(new Object[]{
+            t.getMaThuoc(),
+            t.getTenThuoc(),
+            t.getDonViTinh(),
+            t.getGiaBan()
+        });
+    }
+    }
 }

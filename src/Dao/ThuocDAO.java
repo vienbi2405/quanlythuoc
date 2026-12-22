@@ -18,24 +18,72 @@ public class ThuocDAO {
 
     // ================= PHẦN CỦA VIỆT =================
     private Connection layKetNoi() throws SQLException {
-        // TODO: [Việt] Gọi DatabaseConnection.getConnection(), nếu null thì throw SQLException
-        return null;
+        Connection conn = DatabaseConnection.getConnection();
+        if (conn == null) {
+            throw new SQLException("Không thể kết nối đến cơ sở dữ liệu.");
+        }
+        return conn;
     }
 
     private void ganNgay(PreparedStatement ps, int index, LocalDate date) throws SQLException {
-        // TODO: [Việt] Nếu date == null -> ps.setNull(index, Types.DATE), ngược lại ps.setDate(index, Date.valueOf(date))
+        if (date == null) {
+            ps.setNull(index, Types.DATE);
+        } else {
+            ps.setDate(index, Date.valueOf(date));
+        }
     }
 
     public boolean themThuoc(Thuoc thuoc) {
-        // TODO: [Việt] INSERT 8 cột (MaThuoc, TenThuoc, DonViTinh, GiaBan, SoLuongTon, XuatXu, NgaySanXuat, HanSuDung)
-        // Lưu ý: bỏ MaThuoc nếu DB để IDENTITY; dùng ps.setBigDecimal cho GiaBan và ganNgay() cho 2 cột ngày
-        return false;
+       String sql = "INSERT INTO Thuoc (MaThuoc, TenThuoc, DonViTinh, GiaBan, SoLuongTon, XuatXu, NgaySanXuat, HanSuDung) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = layKetNoi();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, thuoc.getMaThuoc());
+            ps.setString(2, thuoc.getTenThuoc());
+            ps.setString(3, thuoc.getDonViTinh());
+            ps.setBigDecimal(4, thuoc.getGiaBan());
+            ps.setInt(5, thuoc.getSoLuongTon());
+            if (thuoc.getXuatXu() == null || thuoc.getXuatXu().trim().isEmpty()) {
+                ps.setNull(6, Types.NVARCHAR);
+            } else {
+                ps.setString(6, thuoc.getXuatXu().trim());
+            }
+            ganNgay(ps, 7, thuoc.getNgaySanXuat());
+            ganNgay(ps, 8, thuoc.getHanSuDung());
+
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     public boolean suaThuoc(Thuoc thuoc) {
-        // TODO: [Việt] UPDATE 7 cột, WHERE MaThuoc = ? (tham số thứ 8)
-        // Dùng ps.setBigDecimal cho GiaBan, ganNgay() cho ngày, ps.setInt(8, thuoc.getMaThuoc())
-        return false;
+       String sql = "UPDATE Thuoc SET TenThuoc = ?, DonViTinh = ?, GiaBan = ?, "
+                   + "SoLuongTon = ?, XuatXu = ?, NgaySanXuat = ?, HanSuDung = ? "
+                   + "WHERE MaThuoc = ?";
+        try (Connection conn = layKetNoi();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, thuoc.getTenThuoc());
+            ps.setString(2, thuoc.getDonViTinh());
+            ps.setBigDecimal(3, thuoc.getGiaBan());
+            ps.setInt(4, thuoc.getSoLuongTon());
+            if (thuoc.getXuatXu() == null || thuoc.getXuatXu().trim().isEmpty()) {
+                ps.setNull(5, Types.NVARCHAR);
+            } else {
+                ps.setString(5, thuoc.getXuatXu().trim());
+            }
+            ganNgay(ps, 6, thuoc.getNgaySanXuat());
+            ganNgay(ps, 7, thuoc.getHanSuDung());
+            ps.setInt(8, thuoc.getMaThuoc());
+
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     // ================= PHẦN CỦA KHÁNH =================

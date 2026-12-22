@@ -20,26 +20,102 @@ public class HoaDonDAO {
 
     // ================= PHẦN CỦA VIỆT =================
     private Connection layKetNoi() throws SQLException {
-        // TODO: [Việt] Gọi DatabaseConnection.getConnection(), nếu null thì throw SQLException
-        return null;
+       Connection conn = DatabaseConnection.getConnection();
+        if (conn == null) {
+            throw new SQLException("Không thể kết nối đến cơ sở dữ liệu.");
+        }
+        return conn;
     }
 
-    /**
-     * Lưu hóa đơn, trừ tồn kho và thêm chi tiết trong 1 Transaction.
-     * Trả về MaHD tự tăng vừa sinh ra nếu thành công.
-     */
     public int lapHoaDon(String tenKhachHang, List<ChiTietHoaDon> dsChiTiet) throws SQLException {
-        // TODO: [Việt]
-        // 1. Dùng layKetNoi(), tắt autoCommit: conn.setAutoCommit(false)
-        // 2. Kiểm tra dsChiTiet không rỗng; tính tongTien bằng BigDecimal.ZERO.add(donGia.multiply(BigDecimal.valueOf(soLuong)))
-        // 3. INSERT INTO HoaDon (NgayLap, TenKhachHang, TongTien) với Statement.RETURN_GENERATED_KEYS để lấy maHD tự tăng
-        //    (nếu tên khách rỗng -> ps.setNull(1, Types.NVARCHAR))
-        // 4. Với mỗi dòng ct trong dsChiTiet:
-        //    - UPDATE Thuoc SET SoLuongTon = SoLuongTon - ? WHERE MaThuoc = ? AND SoLuongTon >= ?
-        //      (nếu executeUpdate() == 0 thì throw SQLException("Không đủ tồn kho..."))
-        //    - INSERT INTO ChiTietHoaDon (MaHD, MaThuoc, SoLuong, DonGia, ThanhTien)
-        // 5. conn.commit(); catch thì conn.rollback() rồi throw lại; finally trả lại autoCommit(true) và close()
-        return -1;
+      if (dsChiTiet == null || dsChiTiet.isEmpty()) {
+            throw new SQLException("Danh sách thuốc trong hóa đơn đang trống.");
+        }
+
+        String sqlInsertHD = "INSERT INTO HoaDon (NgayLap, TenKhachHang, TongTien) VALUES (GETDATE(), ?, ?)";
+        String sqlTruKho = "UPDATE Thuoc SET SoLuongTon = SoLuongTon - ? WHERE MaThuoc = ? AND SoLuongTon >= ?";
+        String sqlInsertCT = "INSERT INTO ChiTietHoaDon (MaHD, MaThuoc, SoLuong, DonGia, ThanhTien) VALUES (?, ?, ?, ?, ?)";
+
+        Connection conn = null;
+        try {
+            conn = layKetNoi();
+            conn.setAutoCommit(false);
+
+            BigDecimal tongTien = BigDecimal.ZERO;
+            for (ChiTietHoaDon ct : dsChiTiet) {
+                if (ct.getSoLuong() <= 0) {
+                    throw new SQLException("Số lượng mua của thuốc mã " + ct.getMaThuoc() + " phải lớn hơn 0.");
+                }
+                if (ct.getDonGia() == null || ct.getDonGia().compareTo(BigDecimal.ZERO) < 0) {
+                    throw new SQLException("Đơn giá của thuốc mã " + ct.getMaThuoc() + " không hợp lệ.");
+                }
+                tongTien = tongTien.add(ct.getDonGia().multiply(BigDecimal.valueOf(ct.getSoLuong())));
+            }
+
+            int maHD;
+            try (PreparedStatement psHD = conn.prepareStatement(sqlInsertHD, Statement.RETURN_GENERATED_KEYS)) {
+                String tenKH = (tenKhachHang == null) ? "" : tenKhachHang.trim();
+                if (tenKH.isEmpty()) {
+                    psHD.setNull(1, Types.NVARCHAR);
+                } else {
+                    psHD.setString(1, tenKH);
+                }
+                psHD.setBigDecimal(2, tongTien);
+                psHD.executeUpdate();
+
+                try (ResultSet rsKey = psHD.getGeneratedKeys()) {
+                    if (rsKey.next()) {
+                        maHD = rsKey.getInt(1);
+                    } else {
+                        throw new SQLException("Không lấy được mã hóa đơn vừa tạo.");
+                    }
+                }
+            }
+
+            try (PreparedStatement psTruKho = conn.prepareStatement(sqlTruKho);
+                 PreparedStatement psCT = conn.prepareStatement(sqlInsertCT)) {
+
+                for (ChiTietHoaDon ct : dsChiTiet) {
+                    psTruKho.setInt(1, ct.getSoLuong());
+                    psTruKho.setInt(2, ct.getMaThuoc());
+                    psTruKho.setInt(3, ct.getSoLuong());
+                    int updated = psTruKho.executeUpdate();
+                    if (updated == 0) {
+                        throw new SQLException("Không đủ tồn kho hoặc không tìm thấy thuốc: "
+                                + ct.getTenThuoc() + " (Mã: " + ct.getMaThuoc() + ").");
+                    }
+
+                    BigDecimal thanhTien = ct.getDonGia().multiply(BigDecimal.valueOf(ct.getSoLuong()));
+                    psCT.setInt(1, maHD);
+                    psCT.setInt(2, ct.getMaThuoc());
+                    psCT.setInt(3, ct.getSoLuong());
+                    psCT.setBigDecimal(4, ct.getDonGia());
+                    psCT.setBigDecimal(5, thanhTien);
+                    psCT.executeUpdate();
+                }
+            }
+
+            conn.commit();
+            return maHD;
+        } catch (SQLException e) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException ex) {
+                    e.addSuppressed(ex);
+                }
+            }
+            throw e;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                    conn.close();
+                } catch (SQLException ex) {
+                    ex.printStackTrace();
+                }
+            }
+        }
     }
 
    // ================= PHẦN CỦA KHÁNH =================
@@ -195,4 +271,5 @@ public boolean xoaHoaDon(int maHD) throws SQLException {
             }
         }
     }
+}
 }

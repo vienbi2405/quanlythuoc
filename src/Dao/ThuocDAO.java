@@ -86,16 +86,75 @@ public class ThuocDAO {
         }
     }
 
-    // ================= PHẦN CỦA KHÁNH =================
-    public List<Thuoc> timKiemThuoc(String keyword) {
-        List<Thuoc> list = new ArrayList<>();
-        // TODO: [Khánh] SELECT đủ 8 cột, lọc theo CAST(MaThuoc AS NVARCHAR(20)), TenThuoc, ISNULL(XuatXu, N'')
-        // ORDER BY MaThuoc; kiểm tra null cho GiaBan, NgaySanXuat, HanSuDung rồi add new Thuoc(...) vào list
-        return list;
-    }
+   // ================= PHẦN CỦA KHÁNH =================
+public List<Thuoc> timKiemThuoc(String keyword) {
+    List<Thuoc> list = new ArrayList<>();
+    // TODO: kiểm tra đúng tên & thứ tự 8 cột theo SQL của nhóm
+    String sql = "SELECT MaThuoc, TenThuoc, DonViTinh, GiaBan, SoLuongTon, XuatXu, NgaySanXuat, HanSuDung "
+               + "FROM Thuoc "
+               + "WHERE CAST(MaThuoc AS NVARCHAR(20)) LIKE ? "
+               + "   OR TenThuoc LIKE ? "
+               + "   OR ISNULL(XuatXu, N'') LIKE ? "
+               + "ORDER BY MaThuoc";
 
-    public boolean xoaThuoc(int maThuoc) {
-        // TODO: [Khánh] DELETE FROM Thuoc WHERE MaThuoc = ? (dùng ps.setInt và layKetNoi())
-        return false;
+    try (Connection conn = layKetNoi()) {
+        if (conn == null) return list;
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            String kw = "%" + (keyword == null ? "" : keyword.trim()) + "%";
+            ps.setNString(1, kw);
+            ps.setNString(2, kw);
+            ps.setNString(3, kw);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int maThuoc = rs.getInt("MaThuoc");
+                    String tenThuoc = rs.getString("TenThuoc");
+                    String donViTinh = rs.getString("DonViTinh");
+
+                    // Kiểm tra null cho GiaBan (nếu Thuoc.java dùng BigDecimal; nếu dùng double thì đổi lại)
+                    BigDecimal giaBan = rs.getBigDecimal("GiaBan");
+                    if (giaBan == null) {
+                        giaBan = BigDecimal.ZERO;
+                    }
+
+                    int soLuongTon = rs.getInt("SoLuongTon");
+                    String xuatXu = rs.getString("XuatXu");
+
+                    // Kiểm tra null trước khi chuyển kiểu ngày để tránh NullPointerException
+                    // TODO: nếu Thuoc.java dùng java.sql.Date / java.util.Date thì truyền thẳng nsxSql, hsdSql
+                    java.sql.Date nsxSql = rs.getDate("NgaySanXuat");
+                    java.time.LocalDate ngaySanXuat = (nsxSql != null) ? nsxSql.toLocalDate() : null;
+
+                    java.sql.Date hsdSql = rs.getDate("HanSuDung");
+                    java.time.LocalDate hanSuDung = (hsdSql != null) ? hsdSql.toLocalDate() : null;
+
+                    // TODO: chỉnh lại thứ tự tham số cho khớp constructor trong file Thuoc.java
+                    list.add(new Thuoc(
+                            maThuoc, tenThuoc, donViTinh, giaBan,
+                            soLuongTon, xuatXu, ngaySanXuat, hanSuDung
+                    ));
+                }
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
     }
+    return list;
+}
+
+public boolean xoaThuoc(int maThuoc) {
+    String sql = "DELETE FROM Thuoc WHERE MaThuoc = ?";
+
+    try (Connection conn = layKetNoi()) {
+        if (conn == null) return false;
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, maThuoc);
+            return ps.executeUpdate() > 0;
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return false;
 }

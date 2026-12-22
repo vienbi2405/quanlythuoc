@@ -1,6 +1,8 @@
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
+import Gui.QuanLyThuocGUI;
+
 public class Main {
     public static void main(String[] args) {
         try {
